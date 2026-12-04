@@ -1,4 +1,4 @@
-# Report Insights
+# DPR Insight AI
 
 ### Extract. Verify. Validate.
 
@@ -60,7 +60,31 @@ This repository currently contains the project foundation. Features will be impl
 
 ## Running the Project
 
-Setup and execution instructions will be added as the application is developed.
+### 1. Create a virtual environment
+
+python -m venv .venv
+
+### 2. Activate the environment
+
+Windows:
+.venv\Scripts\Activate.ps1
+
+macOS/Linux:
+source .venv/bin/activate
+
+### 3. Install dependencies
+
+pip install -r requirements.txt
+
+### 4. Start the application
+
+streamlit run app.py
+
+## Sample Document Inventory
+
+Run the local inspection script:
+
+python scripts/inspect_samples.py "PATH_TO_SAMPLE_FOLDER"
 
 ## Important Note
 
