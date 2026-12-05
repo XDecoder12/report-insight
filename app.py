@@ -3,52 +3,46 @@ import streamlit as st
 st.set_page_config(
     page_title="DPR Insight AI",
     page_icon="🛣️",
-    layout="wide"
+    layout="wide",
 )
 
 st.title("🛣️ DPR Insight AI")
-
 st.subheader("Extract. Verify. Validate.")
 
 st.markdown(
     """
     **Intelligent Highway DPR Validation & Compliance System**
 
-    An AI-assisted platform for reviewing highway Detailed Project Reports,
-    identifying inconsistencies, and generating evidence-linked observations.
+    An evidence-linked platform for reviewing highway Detailed Project Reports,
+    identifying numerical and cross-document inconsistencies, and generating traceable reports.
     """
 )
 
 st.divider()
-
 st.header("Project Dashboard")
 
-col1, col2, col3 = st.columns(3)
+documents = st.session_state.get("documents", [])
+observations = st.session_state.get("observations", [])
+boq_count = sum(len(doc.boq_items) for doc in documents)
 
-with col1:
-    st.metric("Documents Uploaded", "0")
-
-with col2:
-    st.metric("Validations Performed", "0")
-
-with col3:
-    st.metric("Observations Found", "0")
-
-st.divider()
-
-st.header("How the system works")
-
-st.markdown(
-    """
-    1. Upload DPR documents, schedules, drawings and BOQs.
-    2. Extract and normalize technical information.
-    3. Run rule-based and cross-document validations.
-    4. Review evidence-linked observations.
-    5. Generate downloadable reports.
-    """
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Documents Uploaded", len(documents))
+col2.metric("BOQ Items Extracted", boq_count)
+col3.metric("Observations Found", len(observations))
+col4.metric(
+    "Reviewed Observations",
+    sum(1 for obs in observations if obs.review_status != "PENDING"),
 )
 
-st.info(
-    "Prototype foundation is ready. Document processing and validation "
-    "modules will be connected incrementally."
+st.divider()
+st.header("Workflow")
+st.markdown(
+    """
+1. **Upload** DPR documents, technical schedules, drawings, and BOQ workbooks.
+2. **Validation** runs deterministic checks and links every observation to source evidence.
+3. **BOQ Analysis** inspects line-item arithmetic, duplicates, and totals.
+4. **Drawing Analysis** previews drawing pages and extracted dimension/chainage callouts.
+5. **AI Assistant** searches extracted document chunks with source citations.
+6. **Reports** exports downloadable CSV and PDF validation reports.
+    """
 )
