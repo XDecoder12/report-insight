@@ -6,7 +6,14 @@ Executes deterministic validation rules and
 returns evidence-linked observations.
 """
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
+
+from core.numeric_utils import (
+    is_missing,
+    numeric_value,
+)
+
+from core.unit_utils import normalize_measurement
 
 from core.schemas import (
     DocumentData,
@@ -39,35 +46,6 @@ def create_observation(
         difference=difference,
         evidence=evidence
     )
-
-
-def is_missing(value) -> bool:
-
-    return (
-        value is None
-        or (
-            isinstance(value, str)
-            and not value.strip()
-        )
-    )
-
-
-def numeric_value(value):
-
-    if is_missing(value) or isinstance(value, bool):
-        return None
-
-    try:
-        number = Decimal(str(value))
-
-        if not number.is_finite():
-            return None
-
-        return number
-
-    except (InvalidOperation, ValueError, TypeError):
-        return None
-
 
 # ==============================================
 # RULE 1: PROJECT INFORMATION COMPLETENESS
@@ -286,6 +264,7 @@ def validate_duplicates(documents):
 # RULES 6 AND 7: CROSS-DOCUMENT VALIDATION
 # ==============================================
 
+
 def validate_cross_document(documents):
 
     observations = []
@@ -297,6 +276,13 @@ def validate_cross_document(documents):
         "design_speed": "VAL-007"
     }
 
+    expected_units = {
+        "project_length": "m",
+        "number_of_lanes": "count",
+        "carriageway_width": "m",
+        "design_speed": "km/h"
+    }
+
     grouped_facts = {}
 
     for document in documents:
@@ -306,31 +292,112 @@ def validate_cross_document(documents):
             if fact.field_name not in comparable_fields:
                 continue
 
-            value = numeric_value(fact.value)
+            original_unit = fact.unit
 
-            if value is None:
+            if (
+                is_missing(original_unit)
+                and fact.field_name == "number_of_lanes"
+            ):
+                original_unit = "count"
+
+            normalized_value, base_unit = (
+                normalize_measurement(
+                    fact.value,
+                    original_unit
+                )
+            )
+
+            if normalized_value is None:
+                continue
+
+            if base_unit != expected_units[fact.field_name]:
                 continue
 
             scope = str(
                 fact.metadata.get("section_id", "")
             )
 
-            unit = str(
-                fact.unit or ""
-            ).strip().casefold()
-
-            if not unit and fact.field_name != "number_of_lanes":
-                continue
-
             key = (
                 fact.field_name,
-                unit,
+                base_unit,
                 scope
             )
 
-            grouped_facts.setdefault(key, []).append(
-                (document.document_id, fact, value)
+            grouped_facts.setdefault(
+                key, []
+            ).append(
+                (
+                    document.document_id,
+                    fact,
+                    normalized_value
+                )
             )
+
+    for key, entries in grouped_facts.items():
+
+        field_name, base_unit, scope = key
+
+        for index, first in enumerate(entries):
+
+            first_doc, first_fact, first_value = first
+
+            for second in entries[index + 1:]:
+
+                second_doc, second_fact, second_value = second
+
+                if first_doc == second_doc:
+                    continue
+
+                difference = (
+                    second_value - first_value
+                )
+
+                if abs(difference) <= Decimal("0.000001"):
+                    continue
+
+                first_unit = first_fact.unit or "count"
+                second_unit = second_fact.unit or "count"
+
+                observations.append(
+                    create_observation(
+
+                        rule_id=comparable_fields[
+                            field_name
+                        ],
+
+                        description=(
+                            f"Potential inconsistency in "
+                            f"'{field_name}': "
+                            f"{first_fact.value} "
+                            f"{first_unit} versus "
+                            f"{second_fact.value} "
+                            f"{second_unit}. "
+                            f"Normalized difference: "
+                            f"{abs(difference)} "
+                            f"{base_unit}. "
+                            f"Confirm equivalent project "
+                            f"scope and design conditions."
+                        ),
+
+                        evidence=[
+                            first_fact.source,
+                            second_fact.source
+                        ],
+
+                        expected_value=float(
+                            first_value
+                        ),
+
+                        actual_value=float(
+                            second_value
+                        ),
+
+                        difference=float(difference)
+                    )
+                )
+
+    return observations
+
 
     for key, entries in grouped_facts.items():
 

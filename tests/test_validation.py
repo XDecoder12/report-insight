@@ -121,7 +121,75 @@ class TestValidationEngine(unittest.TestCase):
         self.assertEqual(
             validate_documents([]), []
         )
+        
+    
+    def test_equivalent_cross_document_units(self):
 
+        documents = create_mock_documents()
+
+        for fact in documents[1].facts:
+
+            if fact.field_name == "project_length":
+                fact.value = 45600
+                fact.unit = "m"
+
+        observations = validate_documents(documents)
+
+        length_observations = [
+            obs for obs in observations
+            if obs.rule_id == "VAL-006"
+        ]
+
+        self.assertEqual(
+            len(length_observations), 0
+        )
+
+    def test_different_cross_document_units(self):
+
+        documents = create_mock_documents()
+
+        for fact in documents[1].facts:
+
+            if fact.field_name == "project_length":
+                fact.value = 46200
+                fact.unit = "m"
+
+        observations = validate_documents(documents)
+
+        length_observations = [
+            obs for obs in observations
+            if obs.rule_id == "VAL-006"
+        ]
+
+        self.assertEqual(
+            len(length_observations), 1
+        )
+
+        self.assertEqual(
+            length_observations[0].difference,
+            600.0
+        )
+
+    def test_incompatible_cross_document_units(self):
+
+        documents = create_mock_documents()
+
+        for fact in documents[1].facts:
+
+            if fact.field_name == "project_length":
+                fact.value = 45600
+                fact.unit = "kg"
+
+        observations = validate_documents(documents)
+
+        length_observations = [
+            obs for obs in observations
+            if obs.rule_id == "VAL-006"
+        ]
+
+        self.assertEqual(
+            len(length_observations), 0
+        )
 
 if __name__ == "__main__":
     unittest.main()
