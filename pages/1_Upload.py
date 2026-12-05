@@ -73,7 +73,7 @@ if uploaded_files:
     if st.button(
         "Extract and Process Documents",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     ):
         processed_documents = []
         processing_errors = []
@@ -151,7 +151,7 @@ if documents or processing_errors:
                     }
                     for f in document.facts
                 ]
-                st.dataframe(fact_rows, use_container_width=True, hide_index=True)
+                st.dataframe(fact_rows, width="stretch", hide_index=True)
 
             if document.boq_items:
                 st.write(f"**Normalized BOQ Items ({len(document.boq_items)})**")
@@ -171,7 +171,7 @@ if documents or processing_errors:
                     }
                     for item in document.boq_items[:200]
                 ]
-                st.dataframe(boq_data, use_container_width=True, hide_index=True)
+                st.dataframe(boq_data, width="stretch", hide_index=True)
                 if len(document.boq_items) > 200:
                     st.caption(f"Showing first 200 of {len(document.boq_items)} BOQ items.")
 

@@ -49,7 +49,7 @@ with col_btn:
     run_clicked = st.button(
         "Run / Re-run Validation",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     )
 
 if run_clicked or "observations" not in st.session_state:
@@ -134,6 +134,8 @@ if filtered_observations:
     for obs in filtered_observations:
         row_dict = obs.to_dict()
         row_dict["evidence_summary"] = _format_evidence_summary(obs)
+        row_dict["expected_value"] = "" if obs.expected_value is None else str(obs.expected_value)
+        row_dict["actual_value"] = "" if obs.actual_value is None else str(obs.actual_value)
         rows.append(row_dict)
 
     df = pd.DataFrame(rows)
@@ -150,7 +152,7 @@ if filtered_observations:
     ]
     st.dataframe(
         df[[c for c in display_cols if c in df.columns]],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 else:
@@ -223,7 +225,7 @@ with right_col:
             placeholder="Add verification notes or justification...",
             height=120,
         )
-        submitted = st.form_submit_button("Save Review Decision", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("Save Review Decision", type="primary", width="stretch")
 
         if submitted:
             selected_obs.review_status = new_status

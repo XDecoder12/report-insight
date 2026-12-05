@@ -53,7 +53,7 @@ if uploaded_drawing is not None:
         }
         for p in pages_info
     ]
-    st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(summary_rows), width="stretch", hide_index=True)
 
     st.divider()
     page_numbers = [p["page_number"] for p in pages_info]
@@ -64,7 +64,7 @@ if uploaded_drawing is not None:
     with left_col:
         with st.spinner("Rendering page preview..."):
             png_bytes = render_pdf_page_png(file_bytes, selected_page, dpi=150)
-        st.image(png_bytes, caption=f"{filename} — Page {selected_page}", use_container_width=True)
+        st.image(png_bytes, caption=f"{filename} — Page {selected_page}", width="stretch")
 
     with right_col:
         st.subheader(f"Page {selected_page} Callouts")

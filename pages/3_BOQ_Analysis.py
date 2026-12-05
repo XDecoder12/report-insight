@@ -99,7 +99,7 @@ st.caption(
     f"Filtered Calculated Sum: **INR {filtered_df['Calculated (Q*R)'].dropna().sum():,.2f}**"
 )
 
-st.dataframe(filtered_df, use_container_width=True, hide_index=True)
+st.dataframe(filtered_df, width="stretch", hide_index=True)
 
 st.divider()
 st.subheader("BOQ Validation Findings & Totals Summary")
@@ -120,7 +120,7 @@ boq_totals = [
 
 if boq_totals:
     st.markdown("**Extracted BOQ Totals**")
-    st.dataframe(pd.DataFrame(boq_totals), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(boq_totals), width="stretch", hide_index=True)
 
 if boq_observations:
     st.markdown(f"**BOQ Observations ({len(boq_observations)})**")
@@ -135,14 +135,14 @@ if boq_observations:
             "Severity": o.severity,
             "Title": o.title,
             "Description": o.description,
-            "Expected": o.expected_value,
-            "Actual": o.actual_value,
+            "Expected": "" if o.expected_value is None else str(o.expected_value),
+            "Actual": "" if o.actual_value is None else str(o.actual_value),
             "Difference": o.difference,
             "Status": o.review_status,
         }
         for o in boq_observations
         if o.rule_id in rule_filter
     ]
-    st.dataframe(pd.DataFrame(obs_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(obs_rows), width="stretch", hide_index=True)
 else:
     st.success("No BOQ validation issues detected.")

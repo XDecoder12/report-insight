@@ -63,7 +63,7 @@ with d1:
         file_name="dpr_validation_report.csv",
         mime="text/csv",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     )
 with d2:
     st.download_button(
@@ -72,7 +72,7 @@ with d2:
         file_name="dpr_validation_report.pdf",
         mime="application/pdf",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     )
 
 if export_observations:
@@ -89,4 +89,4 @@ if export_observations:
         }
         for o in export_observations[:25]
     ]
-    st.dataframe(pd.DataFrame(preview_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(preview_rows), width="stretch", hide_index=True)
