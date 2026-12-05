@@ -1,0 +1,405 @@
+
+"""
+Core validation engine for DPR Insight AI.
+
+Executes deterministic validation rules and
+returns evidence-linked observations.
+"""
+
+from decimal import Decimal, InvalidOperation
+
+from core.schemas import (
+    DocumentData,
+    Observation,
+    SourceReference
+)
+
+from rules.rule_registry import get_rule
+
+
+def create_observation(
+    rule_id: str,
+    description: str,
+    evidence: list[SourceReference],
+    expected_value=None,
+    actual_value=None,
+    difference=None
+) -> Observation:
+
+    rule = get_rule(rule_id)
+
+    return Observation(
+        rule_id=rule_id,
+        category=rule["category"],
+        severity=rule["severity"],
+        title=rule["title"],
+        description=description,
+        expected_value=expected_value,
+        actual_value=actual_value,
+        difference=difference,
+        evidence=evidence
+    )
+
+
+def is_missing(value) -> bool:
+
+    return (
+        value is None
+        or (
+            isinstance(value, str)
+            and not value.strip()
+        )
+    )
+
+
+def numeric_value(value):
+
+    if is_missing(value) or isinstance(value, bool):
+        return None
+
+    try:
+        number = Decimal(str(value))
+
+        if not number.is_finite():
+            return None
+
+        return number
+
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+
+# ==============================================
+# RULE 1: PROJECT INFORMATION COMPLETENESS
+# ==============================================
+
+def validate_project_information(documents):
+
+    observations = []
+
+    required_fields = [
+        "project_name",
+        "project_length",
+        "completion_period"
+    ]
+
+    for document in documents:
+
+        if document.document_type != "DPR":
+            continue
+
+        for field_name in required_fields:
+
+            matches = [
+                fact
+                for fact in document.facts
+                if fact.field_name == field_name
+            ]
+
+            if any(
+                not is_missing(fact.value)
+                for fact in matches
+            ):
+                continue
+
+            evidence = [
+                fact.source for fact in matches
+            ]
+
+            if not evidence:
+                evidence = [
+                    SourceReference(
+                        document_name=document.document_name
+                    )
+                ]
+
+            observations.append(
+                create_observation(
+                    rule_id="VAL-001",
+                    description=(
+                        f"Required field '{field_name}' "
+                        f"is unavailable in extracted data. "
+                        f"Manual verification is required."
+                    ),
+                    evidence=evidence,
+                    expected_value="Available",
+                    actual_value=None
+                )
+            )
+
+    return observations
+
+
+# ==============================================
+# RULES 2, 4 AND 5: BOQ VALIDATION
+# ==============================================
+
+def validate_boq(documents):
+
+    observations = []
+
+    for document in documents:
+
+        for item in document.boq_items:
+
+            values = {
+                "quantity": numeric_value(item.quantity),
+                "rate": numeric_value(item.rate),
+                "amount": numeric_value(item.amount)
+            }
+
+            invalid_fields = [
+                name
+                for name, value in values.items()
+                if value is None
+            ]
+
+            # VAL-002: Missing or invalid numeric values
+
+            if invalid_fields:
+
+                observations.append(
+                    create_observation(
+                        rule_id="VAL-002",
+                        description=(
+                            f"BOQ item {item.item_code} "
+                            f"has missing or invalid values: "
+                            f"{', '.join(invalid_fields)}."
+                        ),
+                        evidence=[item.source],
+                        expected_value="Valid numeric values",
+                        actual_value=invalid_fields
+                    )
+                )
+
+            # VAL-004: Quantity x rate verification
+
+            else:
+
+                expected = (
+                    values["quantity"] * values["rate"]
+                )
+
+                actual = values["amount"]
+
+                difference = actual - expected
+
+                tolerance = Decimal("0.01")
+
+                if abs(difference) > tolerance:
+
+                    observations.append(
+                        create_observation(
+                            rule_id="VAL-004",
+                            description=(
+                                f"BOQ item {item.item_code}: "
+                                f"Calculated amount is "
+                                f"{expected:,.2f}, but "
+                                f"stated amount is "
+                                f"{actual:,.2f}."
+                            ),
+                            evidence=[item.source],
+                            expected_value=float(expected),
+                            actual_value=float(actual),
+                            difference=float(difference)
+                        )
+                    )
+
+            # VAL-005: Missing unit
+
+            if is_missing(item.unit):
+
+                observations.append(
+                    create_observation(
+                        rule_id="VAL-005",
+                        description=(
+                            f"BOQ item {item.item_code} "
+                            f"has no unit of measurement."
+                        ),
+                        evidence=[item.source],
+                        expected_value="Unit of measurement",
+                        actual_value=None
+                    )
+                )
+
+    return observations
+
+
+# ==============================================
+# RULE 3: POTENTIAL DUPLICATE BOQ ENTRIES
+# ==============================================
+
+def validate_duplicates(documents):
+
+    observations = []
+
+    for document in documents:
+
+        seen = {}
+
+        for item in document.boq_items:
+
+            if is_missing(item.item_code):
+                continue
+
+            key = (
+                item.source.sheet_name,
+                str(item.metadata.get("section_id", "")),
+                item.item_code.strip().casefold(),
+                item.description.strip().casefold(),
+                str(item.unit or "").strip().casefold(),
+                numeric_value(item.quantity),
+                numeric_value(item.rate),
+                numeric_value(item.amount)
+            )
+
+            if key in seen:
+
+                original = seen[key]
+
+                observations.append(
+                    create_observation(
+                        rule_id="VAL-003",
+                        description=(
+                            f"BOQ item {item.item_code} "
+                            f"appears more than once with "
+                            f"identical values. "
+                            f"Verify whether repetition "
+                            f"is intentional."
+                        ),
+                        evidence=[
+                            original.source,
+                            item.source
+                        ],
+                        expected_value="Unique or justified entry",
+                        actual_value=item.item_code
+                    )
+                )
+
+            else:
+                seen[key] = item
+
+    return observations
+
+
+# ==============================================
+# RULES 6 AND 7: CROSS-DOCUMENT VALIDATION
+# ==============================================
+
+def validate_cross_document(documents):
+
+    observations = []
+
+    comparable_fields = {
+        "project_length": "VAL-006",
+        "number_of_lanes": "VAL-007",
+        "carriageway_width": "VAL-007",
+        "design_speed": "VAL-007"
+    }
+
+    grouped_facts = {}
+
+    for document in documents:
+
+        for fact in document.facts:
+
+            if fact.field_name not in comparable_fields:
+                continue
+
+            value = numeric_value(fact.value)
+
+            if value is None:
+                continue
+
+            scope = str(
+                fact.metadata.get("section_id", "")
+            )
+
+            unit = str(
+                fact.unit or ""
+            ).strip().casefold()
+
+            if not unit and fact.field_name != "number_of_lanes":
+                continue
+
+            key = (
+                fact.field_name,
+                unit,
+                scope
+            )
+
+            grouped_facts.setdefault(key, []).append(
+                (document.document_id, fact, value)
+            )
+
+    for key, entries in grouped_facts.items():
+
+        field_name, unit, scope = key
+
+        for index, first in enumerate(entries):
+
+            first_doc, first_fact, first_value = first
+
+            for second in entries[index + 1:]:
+
+                second_doc, second_fact, second_value = second
+
+                if first_doc == second_doc:
+                    continue
+
+                difference = second_value - first_value
+
+                if abs(difference) <= Decimal("0.000001"):
+                    continue
+
+                observations.append(
+                    create_observation(
+                        rule_id=comparable_fields[field_name],
+                        description=(
+                            f"Potential inconsistency in "
+                            f"'{field_name}': "
+                            f"{first_value} {unit} versus "
+                            f"{second_value} {unit}. "
+                            f"Confirm equivalent scope "
+                            f"and design conditions."
+                        ),
+                        evidence=[
+                            first_fact.source,
+                            second_fact.source
+                        ],
+                        expected_value=float(first_value),
+                        actual_value=float(second_value),
+                        difference=float(difference)
+                    )
+                )
+
+    return observations
+
+
+# ==============================================
+# MAIN VALIDATION ENGINE
+# ==============================================
+
+def validate_documents(
+    documents: list[DocumentData]
+) -> list[Observation]:
+
+    observations = []
+
+    observations.extend(
+        validate_project_information(documents)
+    )
+
+    observations.extend(
+        validate_boq(documents)
+    )
+
+    observations.extend(
+        validate_duplicates(documents)
+    )
+
+    observations.extend(
+        validate_cross_document(documents)
+    )
+
+    return observations
