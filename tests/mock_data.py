@@ -214,5 +214,25 @@ def create_mock_documents() -> list[DocumentData]:
                 )
             )
         )
+        
+        
+    boq.facts.append(
+        ExtractedFact(
+            field_name="boq_total",
+            value=390000,
+            unit="INR",
+            category="FINANCIAL",
+            source=SourceReference(
+                document_name="Sample_BOQ.xlsx",
+                sheet_name="BOQ",
+                row_number=8
+            ),
+            metadata={
+                "section_id": "",
+                "scope_complete": True
+            }
+        )
+    )
+
 
     return [dpr, schedule, boq]

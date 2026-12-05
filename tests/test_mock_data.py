@@ -19,7 +19,7 @@ class TestMockData(unittest.TestCase):
             for doc in self.documents
         )
 
-        self.assertEqual(total_facts, 10)
+        self.assertEqual(total_facts, 11)
 
     def test_boq_count(self):
         total_items = sum(

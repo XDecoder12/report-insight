@@ -28,7 +28,7 @@ class TestValidationEngine(unittest.TestCase):
     def test_rule_registry(self):
 
         self.assertEqual(
-            len(get_all_rules()), 7
+            len(get_all_rules()), 13
         )
 
     def test_missing_project_information(self):
@@ -93,7 +93,7 @@ class TestValidationEngine(unittest.TestCase):
     def test_total_observations(self):
 
         self.assertEqual(
-            len(self.observations), 7
+            len(self.observations), 8
         )
 
     def test_evidence_availability(self):

@@ -13,6 +13,7 @@ from core.numeric_utils import (
     numeric_value,
 )
 
+from rules.chainage_rules import validate_chainage
 from core.unit_utils import normalize_measurement
 
 from core.schemas import (
@@ -22,6 +23,8 @@ from core.schemas import (
 )
 
 from rules.rule_registry import get_rule
+
+from rules.boq_rules import validate_boq_totals
 
 
 def create_observation(
@@ -447,6 +450,8 @@ def validate_cross_document(documents):
 # MAIN VALIDATION ENGINE
 # ==============================================
 
+
+
 def validate_documents(
     documents: list[DocumentData]
 ) -> list[Observation]:
@@ -467,6 +472,14 @@ def validate_documents(
 
     observations.extend(
         validate_cross_document(documents)
+    )
+
+    observations.extend(
+        validate_boq_totals(documents)
+    )
+
+    observations.extend(
+        validate_chainage(documents)
     )
 
     return observations

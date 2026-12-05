@@ -52,7 +52,71 @@ RULE_REGISTRY = {
         "category": "CROSS_DOCUMENT",
         "severity": "MEDIUM",
         "description": "Technical parameters differ across documents and require review."
-    }
+    },
+    
+    
+    "VAL-008": {
+        "title": "BOQ total mismatch",
+        "category": "BOQ",
+        "severity": "HIGH",
+        "description": (
+            "Sum of stated BOQ line-item amounts "
+            "differs from the reported BOQ total."
+        )
+    },
+
+    "VAL-009": {
+        "title": "BOQ total verification incomplete",
+        "category": "BOQ",
+        "severity": "MEDIUM",
+        "description": (
+            "BOQ total cannot be reliably verified "
+            "because required information is unavailable."
+        )
+    },
+    
+    
+    "VAL-010": {
+        "title": "Invalid chainage format",
+        "category": "CHAINAGE",
+        "severity": "MEDIUM",
+        "description": (
+            "Extracted chainage could not be "
+            "interpreted reliably."
+        )
+    },
+
+    "VAL-011": {
+        "title": "Invalid chainage sequence",
+        "category": "CHAINAGE",
+        "severity": "HIGH",
+        "description": (
+            "End chainage precedes start chainage "
+            "for an increasing alignment."
+        )
+    },
+
+    "VAL-012": {
+        "title": "Chainage-derived length mismatch",
+        "category": "CHAINAGE",
+        "severity": "HIGH",
+        "description": (
+            "Calculated chainage length differs "
+            "from the stated section length."
+        )
+    },
+
+    "VAL-013": {
+        "title": "Incomplete chainage verification",
+        "category": "CHAINAGE",
+        "severity": "MEDIUM",
+        "description": (
+            "Required information or alignment "
+            "conditions could not be confirmed."
+        )
+    },
+
+
 
 }
 
