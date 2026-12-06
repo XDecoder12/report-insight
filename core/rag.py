@@ -13,8 +13,11 @@ Future stages:
 - Hybrid retrieval
 - Evidence-based question answering
 """
-
 from __future__ import annotations
+
+import re
+import math
+from collections import Counter
 
 from dataclasses import dataclass, asdict
 from typing import Optional
@@ -496,3 +499,360 @@ def index_documents(
         chunks=chunks,
         model=model,
     )
+
+# ============================================================
+# STAGE 4: KEYWORD RETRIEVAL
+# ============================================================
+
+STOPWORDS = {
+    "what", "is", "the", "a", "an", "of",
+    "for", "in", "on", "to", "and", "or",
+    "are", "how", "many", "much", "where",
+    "which", "who", "this", "that", "was",
+    "were", "does", "do", "please", "tell",
+    "me", "about", "has", "have",
+}
+
+
+def tokenize(text: str) -> list[str]:
+    """Extract searchable technical words and numbers."""
+
+    if not isinstance(text, str):
+        return []
+
+    tokens = re.findall(
+        r"[a-z0-9]+(?:[.+/-][a-z0-9]+)*",
+        text.lower(),
+    )
+
+    return [
+        token for token in tokens
+        if token not in STOPWORDS
+    ]
+
+
+def keyword_search(
+    query: str,
+    chunks: list[RAGChunk],
+    top_k: int = DEFAULT_TOP_K,
+) -> list[dict]:
+    """Retrieve passages using weighted keyword matching."""
+
+    if top_k <= 0 or not chunks:
+        return []
+
+    query_tokens = set(tokenize(query))
+
+    if not query_tokens:
+        return []
+
+    tokenized_chunks = [
+        Counter(tokenize(chunk.text))
+        for chunk in chunks
+    ]
+
+    document_frequency = Counter()
+
+    for tokens in tokenized_chunks:
+        document_frequency.update(tokens.keys())
+
+    total_chunks = len(chunks)
+
+    results = []
+
+    for chunk, tokens in zip(
+        chunks, tokenized_chunks
+    ):
+        score = 0.0
+
+        for token in query_tokens:
+            frequency = tokens.get(token, 0)
+
+            if frequency == 0:
+                continue
+
+            inverse_frequency = math.log(
+                (total_chunks + 1)
+                / (document_frequency[token] + 1)
+            ) + 1
+
+            score += (
+                (1 + math.log(frequency))
+                * inverse_frequency
+            )
+
+        if score <= 0:
+            continue
+
+        result = chunk.to_dict()
+
+        result["score"] = round(score, 6)
+        result["retrieval_method"] = "keyword"
+
+        results.append(result)
+
+    results.sort(
+        key=lambda result: result["score"],
+        reverse=True,
+    )
+
+    return results[:top_k]
+
+# ============================================================
+# STAGE 5: HYBRID RETRIEVAL
+# ============================================================
+
+DEFAULT_RRF_CONSTANT = 60
+
+
+def reciprocal_rank_fusion(
+    semantic_results: list[dict],
+    keyword_results: list[dict],
+    top_k: int = DEFAULT_TOP_K,
+    rank_constant: int = DEFAULT_RRF_CONSTANT,
+) -> list[dict]:
+    """Combine semantic and keyword result rankings."""
+
+    if rank_constant <= 0:
+        raise ValueError(
+            "Rank constant must be positive."
+        )
+
+    if top_k <= 0:
+        return []
+
+    combined = {}
+
+    ranked_lists = [
+        ("semantic", semantic_results),
+        ("keyword", keyword_results),
+    ]
+
+    for method, results in ranked_lists:
+        seen = set()
+
+        for rank, result in enumerate(
+            results, start=1
+        ):
+            chunk_id = result["chunk_id"]
+
+            if chunk_id in seen:
+                continue
+
+            seen.add(chunk_id)
+
+            if chunk_id not in combined:
+                combined[chunk_id] = {
+                    **result,
+                    "fusion_score": 0.0,
+                    "semantic_score": None,
+                    "keyword_score": None,
+                    "retrieval_methods": [],
+                }
+
+            entry = combined[chunk_id]
+
+            entry["fusion_score"] += (
+                1 / (rank_constant + rank)
+            )
+
+            entry[f"{method}_score"] = result.get(
+                "score"
+            )
+
+            entry["retrieval_methods"].append(
+                method
+            )
+
+    ranked = sorted(
+        combined.values(),
+        key=lambda result: result["fusion_score"],
+        reverse=True,
+    )
+
+    for result in ranked:
+        result["score"] = round(
+            result["fusion_score"], 8
+        )
+
+        result["retrieval_method"] = (
+            "hybrid"
+            if len(result["retrieval_methods"]) > 1
+            else result["retrieval_methods"][0]
+        )
+
+    return ranked[:top_k]
+
+
+def hybrid_search(
+    query: str,
+    vector_store: VectorStore,
+    top_k: int = DEFAULT_TOP_K,
+    model=None,
+    min_semantic_score: float = 0.25,
+) -> list[dict]:
+    """Search documents using semantic and keyword retrieval."""
+
+    if not isinstance(query, str) or not query.strip():
+        return []
+
+    if top_k <= 0 or vector_store.size == 0:
+        return []
+
+    candidate_count = max(top_k * 3, 10)
+
+    semantic_results = semantic_search(
+        query=query,
+        vector_store=vector_store,
+        top_k=candidate_count,
+        model=model,
+        min_score=min_semantic_score,
+    )
+
+    keyword_results = keyword_search(
+        query=query,
+        chunks=vector_store.chunks,
+        top_k=candidate_count,
+    )
+
+    return reciprocal_rank_fusion(
+        semantic_results=semantic_results,
+        keyword_results=keyword_results,
+        top_k=top_k,
+    )
+
+# ============================================================
+# STAGE 6: EVIDENCE-BASED QUERY INTERFACE
+# ============================================================
+
+def answer_query(
+    query: str,
+    documents: list[DocumentData],
+    top_k: int = DEFAULT_TOP_K,
+    vector_store: VectorStore | None = None,
+    model=None,
+    search_mode: str = "hybrid",
+) -> dict:
+    """Return evidence-backed search results.
+
+    No unsupported factual answer is generated.
+    """
+
+    if search_mode not in {
+        "hybrid", "semantic", "keyword"
+    }:
+        raise ValueError("Unsupported search mode.")
+
+    response = {
+        "query": query,
+        "status": "success",
+        "message": "",
+        "search_mode": search_mode,
+        "indexed_chunks": 0,
+        "sources": [],
+        "warnings": [],
+    }
+
+    if (
+        not isinstance(query, str)
+        or not query.strip()
+    ):
+        response["status"] = "invalid_query"
+        response["message"] = (
+            "Please enter a valid question."
+        )
+        return response
+
+    if not documents:
+        response["status"] = "no_documents"
+        response["message"] = (
+            "Upload and process documents first."
+        )
+        return response
+
+    chunks = (
+        vector_store.chunks
+        if vector_store is not None
+        else build_chunks(documents)
+    )
+
+    response["indexed_chunks"] = len(chunks)
+
+    if not chunks:
+        response["status"] = "no_content"
+        response["message"] = (
+            "No searchable content was extracted."
+        )
+        return response
+
+    try:
+        if search_mode == "keyword":
+
+            sources = keyword_search(
+                query=query,
+                chunks=chunks,
+                top_k=top_k,
+            )
+
+        else:
+            if vector_store is None:
+                vector_store = build_vector_store(
+                    chunks=chunks,
+                    model=model,
+                )
+
+            if search_mode == "semantic":
+
+                sources = semantic_search(
+                    query=query,
+                    vector_store=vector_store,
+                    top_k=top_k,
+                    model=model,
+                )
+
+            else:
+
+                sources = hybrid_search(
+                    query=query,
+                    vector_store=vector_store,
+                    top_k=top_k,
+                    model=model,
+                )
+
+    except Exception as exc:
+
+        response["warnings"].append(
+            f"AI retrieval unavailable: "
+            f"{type(exc).__name__}: {exc}"
+        )
+
+        response["search_mode"] = (
+            "keyword_fallback"
+        )
+
+        sources = keyword_search(
+            query=query,
+            chunks=chunks,
+            top_k=top_k,
+        )
+
+    response["sources"] = sources
+
+    if not sources:
+        response["status"] = (
+            "insufficient_evidence"
+        )
+
+        response["message"] = (
+            "Insufficient matching evidence was found "
+            "in the uploaded documents."
+        )
+
+    else:
+        response["message"] = (
+            f"Found {len(sources)} relevant source "
+            "passage(s). Review the original evidence "
+            "before drawing technical conclusions."
+        )
+
+    return response
