@@ -1,9 +1,17 @@
+<div align="center">
+
 # DPR Pariksha
 
-**Extract. Verify. Validate.**  
+### Extract. Verify. Validate.
+
 *Evidence-Linked Highway Detailed Project Report (DPR) Validation & Audit Portal — NHAI Innovation Hackathon 8.0*
 
-**Live Portal:** [https://dpr-pariksha.streamlit.app/](https://dpr-pariksha.streamlit.app/)  |  **Demo Video:** [Watch on YouTube](https://youtu.be/NCZAxGAOnfM)  |  **Proposal & Docs:** [DPR_Pariksha_Proposal.pdf](docs/DPR_Pariksha_Proposal.pdf)  |  **Unit Tests:** `169 Passing`
+[[https://img.shields.io/badge/Live%20Portal-Open%20App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white]](https://dpr-pariksha.streamlit.app/)
+[[https://img.shields.io/badge/Demo%20Video-Watch%20on%20YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white]](https://youtu.be/NCZAxGAOnfM)
+[[https://img.shields.io/badge/Proposal%20%26%20Docs-View%20PDF-102B45?style=for-the-badge&logo=adobeacrobatreader&logoColor=white]](docs/DPR_Pariksha_Proposal.pdf)
+[[https://img.shields.io/badge/Unit%20Tests-169%20Passing-2EA44F?style=for-the-badge]](#testing--verification)
+
+</div>
 
 **DPR Pariksha** enables engineers and reviewers to upload DPR PDFs, Technical Schedules, BOQ Excel workbooks, and Drawings to run automated consistency checks with page/sheet/row-level evidence.
 
