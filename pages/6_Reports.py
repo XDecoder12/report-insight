@@ -1,9 +1,12 @@
 import pandas as pd
 import streamlit as st
+from core.ui import render_sidebar
 
 from core.reporting import format_evidence, generate_pdf_report, observations_to_csv_bytes
 from core.validation import validate_documents
 
+
+render_sidebar()
 
 st.title("Reports & Export")
 

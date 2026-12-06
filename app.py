@@ -8,33 +8,28 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import streamlit as st
 
+from core.ui import render_sidebar
+
 st.set_page_config(
     page_title="DPR Pariksha",
-    page_icon="🛣️",
     layout="wide",
 )
+
+render_sidebar()
 
 documents = st.session_state.get("documents", [])
 observations = st.session_state.get("observations", [])
 boq_count = sum(len(doc.boq_items) for doc in documents)
 reviewed_count = sum(1 for obs in observations if obs.review_status != "PENDING")
 
-with st.sidebar:
-    st.caption(
-        f"**Session Status:** {len(documents)} doc(s) · "
-        f"{len(observations)} observation(s)"
-    )
-    st.caption(
-        "Deterministic prototype checks and local retrieval support human engineering review."
-    )
-
 # --------------------------------------------------
 # HEADER
 # --------------------------------------------------
-st.title("🛣️ DPR Pariksha")
-st.caption("NHAI Innovation Hackathon 8.0 · Extract. Verify. Validate.")
+st.title("DPR Pariksha")
+st.subheader("Extract. Verify. Validate.")
+st.caption("NHAI Innovation Hackathon 8.0 · Highway DPR Verification & Compliance Portal")
 st.markdown(
-    "An evidence-linked review portal for highway Detailed Project Reports (DPRs), "
+    "An evidence-linked review platform for highway Detailed Project Reports (DPRs), "
     "technical schedules, Bills of Quantities (BOQs), and engineering drawings."
 )
 
@@ -114,4 +109,4 @@ for row_start in (0, 3):
             with st.container(border=True):
                 st.markdown(f"**{title}**")
                 st.caption(desc)
-                st.page_link(page_path, label=btn_label, icon="➡️", use_container_width=True)
+                st.page_link(page_path, label=btn_label, width="stretch")

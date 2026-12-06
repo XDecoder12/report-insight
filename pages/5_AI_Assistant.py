@@ -3,6 +3,7 @@ import hashlib
 import json
 
 import streamlit as st
+from core.ui import render_sidebar
 
 from core.rag import (
     answer_query,
@@ -10,6 +11,8 @@ from core.rag import (
     build_vector_store,
 )
 
+
+render_sidebar()
 
 st.title("AI Assistant")
 

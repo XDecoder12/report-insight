@@ -1,4 +1,5 @@
 import streamlit as st
+from core.ui import render_sidebar
 
 from core.extraction import extract_document
 from core.normalization import normalize_documents
@@ -27,6 +28,8 @@ def _default_document_type(filename: str) -> str:
         return "ESTIMATE"
     return "DPR"
 
+
+render_sidebar()
 
 st.title("Document Upload")
 

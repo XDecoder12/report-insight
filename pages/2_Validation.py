@@ -2,6 +2,7 @@ from collections import Counter
 
 import pandas as pd
 import streamlit as st
+from core.ui import render_sidebar
 
 from core.validation import validate_documents
 
@@ -28,6 +29,8 @@ def _format_evidence_summary(obs) -> str:
         parts.append(" | ".join(loc))
     return "; ".join(parts)
 
+
+render_sidebar()
 
 st.title("Validation Centre")
 

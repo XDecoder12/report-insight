@@ -1,9 +1,12 @@
 import pandas as pd
 import streamlit as st
+from core.ui import render_sidebar
 
 from core.validation import validate_documents
 from core.vision import build_drawing_document, render_pdf_page_png
 
+
+render_sidebar()
 
 st.title("Drawing Analysis")
 
