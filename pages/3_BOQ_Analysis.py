@@ -1,11 +1,14 @@
 import pandas as pd
 import streamlit as st
+from core.ui import render_sidebar
 
 from core.validation import validate_documents
 
 
 BOQ_RULE_IDS = {"VAL-002", "VAL-003", "VAL-004", "VAL-005", "VAL-008", "VAL-009"}
 
+
+render_sidebar()
 
 st.title("BOQ Analysis")
 

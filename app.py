@@ -8,49 +8,105 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import streamlit as st
 
+from core.ui import render_sidebar
+
 st.set_page_config(
     page_title="DPR Pariksha",
-    page_icon="🛣️",
     layout="wide",
 )
 
-st.title("🛣️ DPR Pariksha")
-st.subheader("Extract. Verify. Validate.")
-
-st.markdown(
-    """
-    **Intelligent Highway DPR Validation & Compliance System**
-
-    An evidence-linked platform for reviewing highway Detailed Project Reports,
-    identifying numerical and cross-document inconsistencies, and generating traceable reports.
-    """
-)
-
-st.divider()
-st.header("Project Dashboard")
+render_sidebar()
 
 documents = st.session_state.get("documents", [])
 observations = st.session_state.get("observations", [])
 boq_count = sum(len(doc.boq_items) for doc in documents)
+reviewed_count = sum(1 for obs in observations if obs.review_status != "PENDING")
 
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Documents Uploaded", len(documents))
-col2.metric("BOQ Items Extracted", boq_count)
-col3.metric("Observations Found", len(observations))
-col4.metric(
-    "Reviewed Observations",
-    sum(1 for obs in observations if obs.review_status != "PENDING"),
+# --------------------------------------------------
+# HEADER
+# --------------------------------------------------
+st.title("DPR Pariksha")
+st.subheader("Extract. Verify. Validate.")
+st.caption("NHAI Innovation Hackathon 8.0 · Highway DPR Verification & Compliance Portal")
+st.markdown(
+    "An evidence-linked review platform for highway Detailed Project Reports (DPRs), "
+    "technical schedules, Bills of Quantities (BOQs), and engineering drawings."
 )
 
 st.divider()
-st.header("Workflow")
-st.markdown(
-    """
-1. **Upload** DPR documents, technical schedules, drawings, and BOQ workbooks.
-2. **Validation** runs deterministic checks and links every observation to source evidence.
-3. **BOQ Analysis** inspects line-item arithmetic, duplicates, and totals.
-4. **Drawing Analysis** previews drawing pages and extracted dimension/chainage callouts.
-5. **AI Assistant** searches extracted document chunks with source citations.
-6. **Reports** exports downloadable CSV and PDF validation reports.
-    """
-)
+
+# --------------------------------------------------
+# LIVE KPI CARDS
+# --------------------------------------------------
+st.subheader("Project Overview")
+k1, k2, k3, k4 = st.columns(4)
+
+with k1:
+    with st.container(border=True):
+        st.metric("Documents Uploaded", len(documents))
+with k2:
+    with st.container(border=True):
+        st.metric("BOQ Items Extracted", boq_count)
+with k3:
+    with st.container(border=True):
+        st.metric("Observations Found", len(observations))
+with k4:
+    with st.container(border=True):
+        st.metric("Reviewed Observations", reviewed_count)
+
+st.divider()
+
+# --------------------------------------------------
+# INTERACTIVE WORKFLOW CARDS
+# --------------------------------------------------
+st.subheader("Review Workflow")
+
+WORKFLOW_STEPS = [
+    (
+        "1. Upload Documents",
+        "Batch-upload PDF, XLSX, and XLSM files with automatic text, table, and OCR extraction.",
+        "pages/1_Upload.py",
+        "Open Upload",
+    ),
+    (
+        "2. Validation Centre",
+        "Run deterministic consistency checks, inspect page/row evidence, and record review decisions.",
+        "pages/2_Validation.py",
+        "Open Validation",
+    ),
+    (
+        "3. BOQ Analysis",
+        "Compare stated vs. calculated line amounts and review arithmetic mismatches or duplicates.",
+        "pages/3_BOQ_Analysis.py",
+        "Open BOQ Analysis",
+    ),
+    (
+        "4. Drawing Analysis",
+        "Preview drawing pages, extract dimensions/chainages, and cross-check against DPR facts.",
+        "pages/4_Drawing_Analysis.py",
+        "Open Drawing Analysis",
+    ),
+    (
+        "5. AI Document Assistant",
+        "Query uploaded documents using local FAISS + keyword hybrid search with source citations.",
+        "pages/5_AI_Assistant.py",
+        "Open AI Assistant",
+    ),
+    (
+        "6. Reports & Export",
+        "Download filtered CSV and multi-page PDF validation reports with full evidence trails.",
+        "pages/6_Reports.py",
+        "Open Reports",
+    ),
+]
+
+for row_start in (0, 3):
+    cols = st.columns(3)
+    for col, (title, desc, page_path, btn_label) in zip(
+        cols, WORKFLOW_STEPS[row_start : row_start + 3]
+    ):
+        with col:
+            with st.container(border=True):
+                st.markdown(f"**{title}**")
+                st.caption(desc)
+                st.page_link(page_path, label=btn_label, width="stretch")
