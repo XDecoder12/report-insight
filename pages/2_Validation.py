@@ -8,6 +8,7 @@ from core.validation import validate_documents
 
 SEVERITY_OPTIONS = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
 REVIEW_STATUS_OPTIONS = ["PENDING", "ACCEPTED", "REJECTED", "RESOLVED"]
+MAX_TABLE_ROWS = 300
 
 
 def _format_evidence_summary(obs) -> str:
@@ -53,8 +54,12 @@ with col_btn:
     )
 
 if run_clicked or "observations" not in st.session_state:
-    with st.spinner("Running deterministic validation rules..."):
-        st.session_state["observations"] = validate_documents(documents)
+    try:
+        with st.spinner("Running deterministic validation rules..."):
+            st.session_state["observations"] = validate_documents(documents)
+    except Exception as exc:
+        st.error(f"Validation failed: {exc}")
+        st.stop()
 
 observations = st.session_state.get("observations", [])
 
@@ -74,7 +79,33 @@ k3.metric("Medium", severity_counts["MEDIUM"])
 k4.metric("Pending Review", status_counts["PENDING"])
 k5.metric("Reviewed", len(observations) - status_counts["PENDING"])
 
+with st.expander("Observations Distribution (By Rule & Severity)", expanded=False):
+    c_left, c_right = st.columns(2)
+    with c_left:
+        rule_df = pd.DataFrame(
+            sorted(Counter(o.rule_id for o in observations).items()),
+            columns=["Rule ID", "Count"],
+        ).set_index("Rule ID")
+        st.bar_chart(rule_df)
+    with c_right:
+        sev_df = pd.DataFrame(
+            [(s, severity_counts[s]) for s in SEVERITY_OPTIONS if severity_counts[s] > 0],
+            columns=["Severity", "Count"],
+        ).set_index("Severity")
+        st.bar_chart(sev_df)
+
 st.subheader("Filter Observations")
+
+preset = st.radio(
+    "Quick Focus",
+    [
+        "All Observations",
+        "High-Signal Findings (excl. VAL-002 missing cells)",
+        "Critical & High Only",
+        "Pending Review Only",
+    ],
+    horizontal=True,
+)
 
 available_severities = [s for s in SEVERITY_OPTIONS if any(o.severity == s for o in observations)]
 available_categories = sorted({o.category for o in observations})
@@ -83,29 +114,13 @@ available_statuses = [s for s in REVIEW_STATUS_OPTIONS if any(o.review_status ==
 
 f1, f2, f3, f4 = st.columns(4)
 with f1:
-    selected_severities = st.multiselect(
-        "Severity",
-        available_severities,
-        default=available_severities,
-    )
+    selected_severities = st.multiselect("Severity", available_severities, default=available_severities)
 with f2:
-    selected_categories = st.multiselect(
-        "Category",
-        available_categories,
-        default=available_categories,
-    )
+    selected_categories = st.multiselect("Category", available_categories, default=available_categories)
 with f3:
-    selected_rules = st.multiselect(
-        "Rule ID",
-        available_rules,
-        default=available_rules,
-    )
+    selected_rules = st.multiselect("Rule ID", available_rules, default=available_rules)
 with f4:
-    selected_statuses = st.multiselect(
-        "Review Status",
-        available_statuses,
-        default=available_statuses,
-    )
+    selected_statuses = st.multiselect("Review Status", available_statuses, default=available_statuses)
 
 search_query = st.text_input(
     "Search title or description",
@@ -119,6 +134,9 @@ filtered_observations = [
     and obs.category in selected_categories
     and obs.rule_id in selected_rules
     and obs.review_status in selected_statuses
+    and (preset != "High-Signal Findings (excl. VAL-002 missing cells)" or obs.rule_id != "VAL-002")
+    and (preset != "Critical & High Only" or obs.severity in {"CRITICAL", "HIGH"})
+    and (preset != "Pending Review Only" or obs.review_status == "PENDING")
     and (
         not search_query
         or search_query in obs.title.lower()
@@ -127,11 +145,14 @@ filtered_observations = [
     )
 ]
 
-st.caption(f"Showing **{len(filtered_observations)}** of **{len(observations)}** observations.")
+st.caption(
+    f"Showing **{min(len(filtered_observations), MAX_TABLE_ROWS)}** of **{len(filtered_observations)}** "
+    f"matching observations (total: {len(observations)})."
+)
 
 if filtered_observations:
     rows = []
-    for obs in filtered_observations:
+    for obs in filtered_observations[:MAX_TABLE_ROWS]:
         row_dict = obs.to_dict()
         row_dict["evidence_summary"] = _format_evidence_summary(obs)
         row_dict["expected_value"] = "" if obs.expected_value is None else str(obs.expected_value)
@@ -162,18 +183,19 @@ else:
 st.divider()
 st.subheader("Evidence Viewer & Human Review")
 
+selectable = filtered_observations[:MAX_TABLE_ROWS]
 obs_labels = [
     f"[{idx + 1}] {obs.rule_id} ({obs.severity}) - {obs.title} [{obs.review_status}]"
-    for idx, obs in enumerate(filtered_observations)
+    for idx, obs in enumerate(selectable)
 ]
 
 selected_idx = st.selectbox(
     "Select an observation to inspect evidence and update review status",
-    options=list(range(len(filtered_observations))),
+    options=list(range(len(selectable))),
     format_func=lambda i: obs_labels[i],
 )
 
-selected_obs = filtered_observations[selected_idx]
+selected_obs = selectable[selected_idx]
 
 left_col, right_col = st.columns([3, 2])
 

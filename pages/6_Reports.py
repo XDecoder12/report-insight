@@ -38,16 +38,21 @@ st.subheader("Export Filters")
 
 severities = sorted({o.severity for o in observations})
 statuses = sorted({o.review_status for o in observations})
+rule_ids = sorted({o.rule_id for o in observations})
 
-f1, f2 = st.columns(2)
+f1, f2, f3 = st.columns(3)
 with f1:
     selected_severities = st.multiselect("Include Severities", severities, default=severities)
 with f2:
     selected_statuses = st.multiselect("Include Review Statuses", statuses, default=statuses)
+with f3:
+    selected_rules = st.multiselect("Include Rule IDs", rule_ids, default=rule_ids)
 
 export_observations = [
     o for o in observations
-    if o.severity in selected_severities and o.review_status in selected_statuses
+    if o.severity in selected_severities
+    and o.review_status in selected_statuses
+    and o.rule_id in selected_rules
 ]
 
 st.caption(f"Ready to export **{len(export_observations)}** observation(s).")

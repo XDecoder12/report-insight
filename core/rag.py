@@ -732,12 +732,16 @@ def answer_query(
     vector_store: VectorStore | None = None,
     model=None,
     search_mode: str = "hybrid",
+    min_semantic_score: float = 0.25,
 ) -> dict:
     """Return evidence-backed search results.
 
     No unsupported factual answer is generated.
     """
-
+    if not -1.0 <= min_semantic_score <= 1.0:
+            raise ValueError(
+            "Minimum semantic score must be between -1 and 1."
+        )
     if search_mode not in {
         "hybrid", "semantic", "keyword"
     }:
@@ -804,20 +808,22 @@ def answer_query(
             if search_mode == "semantic":
 
                 sources = semantic_search(
-                    query=query,
-                    vector_store=vector_store,
-                    top_k=top_k,
-                    model=model,
-                )
+                query=query,
+    vector_store=vector_store,
+    top_k=top_k,
+    model=model,
+    min_score=min_semantic_score,
+)
 
             else:
 
                 sources = hybrid_search(
-                    query=query,
-                    vector_store=vector_store,
-                    top_k=top_k,
-                    model=model,
-                )
+    query=query,
+    vector_store=vector_store,
+    top_k=top_k,
+    model=model,
+    min_semantic_score=min_semantic_score,
+)
 
     except Exception as exc:
 

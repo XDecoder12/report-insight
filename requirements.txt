@@ -1,9 +1,11 @@
+
 streamlit
 PyMuPDF
 pdfplumber
 pandas
 openpyxl
 Pillow
+pytesseract
 sentence-transformers
 faiss-cpu
 numpy

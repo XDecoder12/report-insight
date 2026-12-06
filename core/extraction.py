@@ -3,6 +3,7 @@ Document extraction module for DPR Insight AI.
 
 Supports:
 - PDF text extraction using PyMuPDF
+- Selective OCR fallback for low-text / scanned PDF pages using Tesseract + Pillow
 - PDF table extraction using pdfplumber
 - Memory-safe streaming Excel extraction using openpyxl
 - Schema-aligned text_chunks with one-based page/row references
@@ -10,6 +11,7 @@ Supports:
 
 from __future__ import annotations
 
+import shutil
 from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
@@ -18,12 +20,34 @@ from typing import Any
 import openpyxl
 import pdfplumber
 import pymupdf
+from PIL import Image, ImageOps
+
+try:
+    import pytesseract
+except ImportError:  # pragma: no cover - optional runtime dependency
+    pytesseract = None
 
 from core.schemas import DocumentData
 
 
 MAX_CONSECUTIVE_EMPTY_ROWS = 200
 MAX_ROWS_PER_SHEET = 10000
+MAX_OCR_PAGES = 20
+LOW_TEXT_THRESHOLD = 30
+
+
+def is_ocr_available() -> bool:
+    return pytesseract is not None and shutil.which("tesseract") is not None
+
+
+def _ocr_pdf_page(page: pymupdf.Page, dpi: int = 200) -> str:
+    """Render a PDF page, apply grayscale + autocontrast, and run Tesseract OCR."""
+    if not is_ocr_available():
+        return ""
+    pix = page.get_pixmap(dpi=dpi)
+    with Image.open(BytesIO(pix.tobytes("png"))) as img:
+        gray = ImageOps.autocontrast(img.convert("L"))
+        return pytesseract.image_to_string(gray).strip()
 
 
 def _clean_value(value: Any) -> Any:
@@ -93,6 +117,7 @@ def extract_pdf(
     file_bytes: bytes,
     filename: str,
     document_type: str = "DPR",
+    enable_ocr: bool = True,
 ) -> DocumentData:
     document = DocumentData(
         document_name=filename,
@@ -104,10 +129,42 @@ def extract_pdf(
         return document
 
     try:
+        ocr_pages_used = 0
+        ocr_available = enable_ocr and is_ocr_available()
+
         with pymupdf.open(stream=file_bytes, filetype="pdf") as pdf:
             for page_index, page in enumerate(pdf):
                 page_number = page_index + 1
                 text = page.get_text("text").strip()
+                ocr_used = False
+
+                if len(text) < LOW_TEXT_THRESHOLD:
+                    if ocr_available and ocr_pages_used < MAX_OCR_PAGES:
+                        try:
+                            ocr_text = _ocr_pdf_page(page)
+                            ocr_pages_used += 1
+                            if ocr_text:
+                                text = ocr_text
+                                ocr_used = True
+                                document.extraction_warnings.append(
+                                    f"Page {page_number} extracted via OCR (verify against original scan)."
+                                )
+                            else:
+                                document.extraction_warnings.append(
+                                    f"Page {page_number} had low digital text and OCR returned no readable text."
+                                )
+                        except Exception as ocr_exc:
+                            document.extraction_warnings.append(
+                                f"Page {page_number} OCR failed: {ocr_exc}"
+                            )
+                    elif enable_ocr and not ocr_available:
+                        document.extraction_warnings.append(
+                            f"Page {page_number} has very little extractable text. OCR unavailable (Tesseract not found)."
+                        )
+                    elif ocr_pages_used >= MAX_OCR_PAGES:
+                        document.extraction_warnings.append(
+                            f"Page {page_number} skipped for OCR (exceeded {MAX_OCR_PAGES}-page OCR cap)."
+                        )
 
                 document.text_chunks.append({
                     "chunk_id": _make_chunk_id(filename, f"P{page_number:03d}"),
@@ -116,12 +173,8 @@ def extract_pdf(
                     "text": text,
                     "content": text,
                     "source_type": "PDF_TEXT",
+                    "ocr_used": ocr_used,
                 })
-
-                if len(text) < 30:
-                    document.extraction_warnings.append(
-                        f"Page {page_number} has very little extractable text. OCR may be required."
-                    )
 
         if document_type.upper() != "DRAWING":
             with pdfplumber.open(BytesIO(file_bytes)) as pdf:
@@ -269,12 +322,13 @@ def extract_document(
     file_bytes: Any,
     filename: str | None = None,
     document_type: str = "DPR",
+    enable_ocr: bool = True,
 ) -> DocumentData:
     raw_bytes, resolved_name = _resolve_input(file_bytes, filename)
     extension = Path(resolved_name).suffix.lower()
 
     if extension == ".pdf":
-        return extract_pdf(raw_bytes, resolved_name, document_type)
+        return extract_pdf(raw_bytes, resolved_name, document_type, enable_ocr=enable_ocr)
     if extension in {".xlsx", ".xlsm"}:
         return extract_excel(raw_bytes, resolved_name, document_type)
 

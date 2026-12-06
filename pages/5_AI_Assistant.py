@@ -144,6 +144,19 @@ top_k = st.slider(
     value=5,
 )
 
+min_score = st.slider(
+    "Minimum semantic similarity",
+    min_value=0.0,
+    max_value=0.8,
+    value=0.25,
+    step=0.05,
+    disabled=(search_mode == "keyword"),
+    help=(
+        "Higher values require stronger semantic "
+        "similarity. This is not a factual "
+        "confidence score."
+    ),
+)
 
 if st.button("Build / Rebuild Vector Index"):
 
@@ -227,6 +240,7 @@ if submitted:
                         documents=documents,
                         top_k=top_k,
                         search_mode="keyword",
+                        min_semantic_score=min_score,
                     )
 
                     result["search_mode"] = (
@@ -244,6 +258,7 @@ if submitted:
                         top_k=top_k,
                         vector_store=vector_store,
                         search_mode=search_mode,
+                        min_semantic_score=min_score,
                     )
 
             else:
@@ -254,6 +269,7 @@ if submitted:
                     top_k=top_k,
                     vector_store=vector_store,
                     search_mode=search_mode,
+                    min_semantic_score=min_score,
                 )
 
             st.session_state["rag_result"] = (
@@ -280,6 +296,12 @@ if result:
         f"Search method: {result['search_mode']}"
     )
 
+    st.info(
+        "Local AI Retrieval: FAISS + all-MiniLM-L6-v2. "
+        "Search results are retrieved directly from "
+        "your uploaded documents. No external LLM "
+        "is used to generate answers."
+    )
     for warning in result.get(
         "warnings", []
     ):
