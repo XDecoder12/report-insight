@@ -2,7 +2,7 @@ import re
 
 import streamlit as st
 
-from core.rag import index_documents, semantic_search
+import core.rag as rag_module
 
 
 STOPWORDS = {
@@ -69,11 +69,21 @@ def _render_matches(matches: list[dict], is_semantic: bool) -> None:
 
 st.title("AI Document Assistant")
 
-st.info(
-    "**Local Semantic Retrieval Mode (`FAISS` + `all-MiniLM-L6-v2`):** "
-    "Retrieves cited passages directly from your uploaded documents. "
-    "No external LLM is used, and queries without supporting evidence abstain."
-)
+index_documents_fn = getattr(rag_module, "index_documents", None)
+semantic_search_fn = getattr(rag_module, "semantic_search", None)
+rag_ready = callable(index_documents_fn) and callable(semantic_search_fn)
+
+if rag_ready:
+    st.info(
+        "**Local Semantic Retrieval Mode (`FAISS` + `all-MiniLM-L6-v2`):** "
+        "Retrieves cited passages directly from your uploaded documents. "
+        "No external LLM is used, and queries without supporting evidence abstain."
+    )
+else:
+    st.info(
+        "**Retrieval-Only Mode:** `core/rag.py` semantic index is not yet merged on this branch. "
+        "Queries use cited keyword retrieval across uploaded documents."
+    )
 
 documents = st.session_state.get("documents", [])
 
@@ -95,37 +105,39 @@ with c3:
     min_score = st.slider("Min Similarity", min_value=0.0, max_value=0.8, value=0.25, step=0.05)
 
 if query:
-    try:
-        if st.session_state.get("rag_doc_signature") != doc_signature:
-            with st.spinner("Building local FAISS vector index..."):
-                vector_store = index_documents(documents)
-                st.session_state["rag_vector_store"] = vector_store
-                st.session_state["rag_doc_signature"] = doc_signature
-        else:
-            vector_store = st.session_state["rag_vector_store"]
+    if rag_ready:
+        try:
+            if st.session_state.get("rag_doc_signature") != doc_signature:
+                with st.spinner("Building local FAISS vector index..."):
+                    vector_store = index_documents_fn(documents)
+                    st.session_state["rag_vector_store"] = vector_store
+                    st.session_state["rag_doc_signature"] = doc_signature
+            else:
+                vector_store = st.session_state["rag_vector_store"]
 
-        st.caption(f"Indexed **{vector_store.size}** passage chunks across **{len(documents)}** document(s).")
+            st.caption(f"Indexed **{vector_store.size}** passage chunks across **{len(documents)}** document(s).")
 
-        with st.spinner("Searching semantic index..."):
-            matches = semantic_search(
-                query=query,
-                vector_store=vector_store,
-                top_k=top_k,
-                min_score=min_score,
-            )
+            with st.spinner("Searching semantic index..."):
+                matches = semantic_search_fn(
+                    query=query,
+                    vector_store=vector_store,
+                    top_k=top_k,
+                    min_score=min_score,
+                )
 
-        if not matches:
-            st.warning(
-                "Insufficient evidence: No passages in the uploaded documents met the "
-                f"minimum semantic similarity threshold ({min_score:.2f})."
-            )
-        else:
-            _render_matches(matches, is_semantic=True)
+            if not matches:
+                st.warning(
+                    "Insufficient evidence: No passages in the uploaded documents met the "
+                    f"minimum semantic similarity threshold ({min_score:.2f})."
+                )
+            else:
+                _render_matches(matches, is_semantic=True)
+            st.stop()
+        except Exception as exc:
+            st.warning(f"Semantic search unavailable ({exc}); falling back to keyword retrieval.")
 
-    except Exception as exc:
-        st.warning(f"Semantic search unavailable ({exc}); falling back to keyword retrieval.")
-        fallback_matches = _keyword_fallback(documents, query, top_k=top_k)
-        if not fallback_matches:
-            st.warning("Insufficient evidence: No matching passages found.")
-        else:
-            _render_matches(fallback_matches, is_semantic=False)
+    fallback_matches = _keyword_fallback(documents, query, top_k=top_k)
+    if not fallback_matches:
+        st.warning("Insufficient evidence: No matching passages found.")
+    else:
+        _render_matches(fallback_matches, is_semantic=False)
