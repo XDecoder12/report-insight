@@ -6,10 +6,9 @@
 
 *Evidence-Linked Highway Detailed Project Report (DPR) Validation & Audit Portal — NHAI Innovation Hackathon 8.0*
 
-[[https://img.shields.io/badge/Live%20Portal-Open%20App-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white]](https://dpr-pariksha.streamlit.app/)
-[[https://img.shields.io/badge/Demo%20Video-Watch%20on%20YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white]](https://youtu.be/NCZAxGAOnfM)
-[[https://img.shields.io/badge/Proposal%20%26%20Docs-View%20PDF-102B45?style=for-the-badge&logo=adobeacrobatreader&logoColor=white]](docs/DPR_Pariksha_Proposal.pdf)
-[[https://img.shields.io/badge/Unit%20Tests-169%20Passing-2EA44F?style=for-the-badge]](#testing--verification)
+| Live Portal | Demo Video | Proposal & Docs | Unit Tests |
+|:---:|:---:|:---:|:---:|
+| **[Open Deployed App](https://dpr-pariksha.streamlit.app/)** | **[Watch on YouTube](https://youtu.be/NCZAxGAOnfM)** | **[View Proposal PDF](docs/DPR_Pariksha_Proposal.pdf)** | **`169 Passing`** |
 
 </div>
 
