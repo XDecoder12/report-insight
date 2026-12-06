@@ -85,6 +85,7 @@ def generate_pdf_report(
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M IST")
     sev_counts = Counter(o.severity for o in observations)
     status_counts = Counter(o.review_status for o in observations)
+    rule_counts = Counter((o.rule_id, o.category, o.severity) for o in observations)
 
     doc_rows_html = "".join(
         f"<tr>"
@@ -95,6 +96,27 @@ def generate_pdf_report(
         f"<td>{len(d.extraction_warnings)}</td>"
         f"</tr>"
         for d in documents
+    )
+
+    rule_rows_html = "".join(
+        f"<tr>"
+        f"<td><b>{html.escape(rule_id)}</b></td>"
+        f"<td>{html.escape(cat)}</td>"
+        f"<td>{html.escape(sev)}</td>"
+        f"<td>{count}</td>"
+        f"</tr>"
+        for (rule_id, cat, sev), count in sorted(rule_counts.items())
+    )
+
+    fact_rows_html = "".join(
+        f"<tr>"
+        f"<td>{html.escape(d.document_name)}</td>"
+        f"<td>{html.escape(f.field_name)}</td>"
+        f"<td>{html.escape(str(f.value))} {html.escape(f.unit or '')}</td>"
+        f"<td>Page {f.source.page_number or '-'}</td>"
+        f"</tr>"
+        for d in documents
+        for f in d.facts[:12]
     )
 
     shown_observations = observations[:max_observations]
@@ -123,9 +145,9 @@ def generate_pdf_report(
       <style>
         body {{ font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #1f2937; }}
         h1 {{ font-size: 16pt; color: #0f172a; margin-bottom: 4px; }}
-        h2 {{ font-size: 12pt; color: #1e3a8a; margin-top: 14px; margin-bottom: 6px; }}
+        h2 {{ font-size: 11.5pt; color: #1e3a8a; margin-top: 12px; margin-bottom: 5px; }}
         p.meta {{ font-size: 8.5pt; color: #475569; margin-top: 0; }}
-        table {{ width: 100%; border-collapse: collapse; margin-top: 6px; margin-bottom: 10px; }}
+        table {{ width: 100%; border-collapse: collapse; margin-top: 5px; margin-bottom: 10px; }}
         th {{ background-color: #e2e8f0; color: #0f172a; text-align: left; padding: 5px; border: 1px solid #cbd5e1; font-size: 8.5pt; }}
         td {{ padding: 5px; border: 1px solid #cbd5e1; vertical-align: top; font-size: 8pt; }}
         .note {{ font-size: 8pt; color: #475569; background: #f8fafc; padding: 6px; border: 1px solid #cbd5e1; }}
@@ -139,7 +161,7 @@ def generate_pdf_report(
         Observations support human engineering review and do not replace certified compliance audits.
       </div>
 
-      <h2>1. Summary</h2>
+      <h2>1. Executive Summary</h2>
       <p>
         <b>Severity:</b> CRITICAL={sev_counts['CRITICAL']}, HIGH={sev_counts['HIGH']},
         MEDIUM={sev_counts['MEDIUM']}, LOW={sev_counts['LOW']}, INFO={sev_counts['INFO']}<br/>
@@ -155,7 +177,23 @@ def generate_pdf_report(
         <tbody>{doc_rows_html or '<tr><td colspan="5">No documents</td></tr>'}</tbody>
       </table>
 
-      <h2>3. Validation Observations</h2>
+      <h2>3. Rule Breakdown</h2>
+      <table>
+        <thead>
+          <tr><th>Rule ID</th><th>Category</th><th>Severity</th><th>Count</th></tr>
+        </thead>
+        <tbody>{rule_rows_html or '<tr><td colspan="4">No observations</td></tr>'}</tbody>
+      </table>
+
+      <h2>4. Key Extracted Facts</h2>
+      <table>
+        <thead>
+          <tr><th>Document</th><th>Parameter</th><th>Extracted Value</th><th>Source</th></tr>
+        </thead>
+        <tbody>{fact_rows_html or '<tr><td colspan="4">No extracted facts</td></tr>'}</tbody>
+      </table>
+
+      <h2>5. Validation Observations</h2>
       {truncation_note}
       <table>
         <thead>
