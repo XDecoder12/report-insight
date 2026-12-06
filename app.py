@@ -9,12 +9,12 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 import streamlit as st
 
 st.set_page_config(
-    page_title="DPR Insight AI",
+    page_title="DPR Pariksha",
     page_icon="🛣️",
     layout="wide",
 )
 
-st.title("🛣️ DPR Insight AI")
+st.title("🛣️ DPR Pariksha")
 st.subheader("Extract. Verify. Validate.")
 
 st.markdown(
