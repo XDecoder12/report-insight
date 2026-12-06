@@ -21,6 +21,10 @@ from typing import Optional
 
 from core.schemas import DocumentData
 
+from functools import lru_cache
+
+import numpy as np
+
 
 DEFAULT_CHUNK_SIZE = 200
 DEFAULT_CHUNK_OVERLAP = 40
@@ -227,3 +231,268 @@ def build_chunks(
             )
 
     return results
+
+
+# ============================================================
+# STAGE 2: EMBEDDING GENERATION
+# ============================================================
+
+DEFAULT_EMBEDDING_MODEL = (
+    "sentence-transformers/all-MiniLM-L6-v2"
+)
+
+DEFAULT_TOP_K = 5
+DEFAULT_BATCH_SIZE = 32
+
+
+@lru_cache(maxsize=2)
+def get_embedding_model(
+    model_name: str = DEFAULT_EMBEDDING_MODEL,
+):
+    """Load and cache the local sentence transformer."""
+
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(
+        model_name,
+        device="cpu",
+    )
+
+
+def generate_embeddings(
+    texts: list[str],
+    model=None,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+) -> np.ndarray:
+    """Convert text passages into normalized embeddings."""
+
+    if batch_size <= 0:
+        raise ValueError(
+            "Batch size must be greater than zero."
+        )
+
+    if not texts:
+        return np.empty((0, 0), dtype=np.float32)
+
+    if any(
+        not isinstance(text, str) or not text.strip()
+        for text in texts
+    ):
+        raise ValueError(
+            "All input texts must be non-empty strings."
+        )
+
+    if model is None:
+        model = get_embedding_model()
+
+    embeddings = model.encode(
+        texts,
+        batch_size=batch_size,
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+        show_progress_bar=False,
+    )
+
+    embeddings = np.asarray(
+        embeddings,
+        dtype=np.float32,
+    )
+
+    if (
+        embeddings.ndim != 2
+        or embeddings.shape[0] != len(texts)
+        or embeddings.shape[1] == 0
+    ):
+        raise ValueError(
+            "Unexpected embedding dimensions."
+        )
+
+    if not np.isfinite(embeddings).all():
+        raise ValueError(
+            "Embeddings contain invalid values."
+        )
+
+    # Ensure unit-length vectors for cosine similarity.
+    norms = np.linalg.norm(
+        embeddings,
+        axis=1,
+        keepdims=True,
+    )
+
+    if np.any(norms == 0):
+        raise ValueError(
+            "Zero-length embedding detected."
+        )
+
+    embeddings = embeddings / norms
+
+    return np.ascontiguousarray(
+        embeddings,
+        dtype=np.float32,
+    )
+
+
+# ============================================================
+# STAGE 3: FAISS VECTOR INDEX
+# ============================================================
+
+@dataclass
+class VectorStore:
+    """FAISS index with its corresponding source chunks."""
+
+    chunks: list[RAGChunk]
+    index: object = None
+    dimension: int = 0
+
+    @property
+    def size(self) -> int:
+        """Return the number of indexed passages."""
+
+        return len(self.chunks)
+
+
+def build_vector_store(
+    chunks: list[RAGChunk],
+    model=None,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+) -> VectorStore:
+    """Generate embeddings and create a FAISS index."""
+
+    if not chunks:
+        return VectorStore(chunks=[])
+
+    import faiss
+
+    texts = [
+        chunk.text
+        for chunk in chunks
+    ]
+
+    embeddings = generate_embeddings(
+        texts=texts,
+        model=model,
+        batch_size=batch_size,
+    )
+
+    dimension = embeddings.shape[1]
+
+    # Inner product on normalized vectors
+    # is equivalent to cosine similarity.
+    index = faiss.IndexFlatIP(dimension)
+
+    index.add(embeddings)
+
+    return VectorStore(
+        chunks=list(chunks),
+        index=index,
+        dimension=dimension,
+    )
+
+
+def semantic_search(
+    query: str,
+    vector_store: VectorStore,
+    top_k: int = DEFAULT_TOP_K,
+    model=None,
+    min_score: float = 0.25,
+) -> list[dict]:
+    """Retrieve relevant source passages using FAISS."""
+
+    if (
+        not isinstance(query, str)
+        or not query.strip()
+    ):
+        return []
+
+    if top_k <= 0:
+        return []
+
+    if not -1.0 <= min_score <= 1.0:
+        raise ValueError(
+            "Minimum score must be between -1 and 1."
+        )
+
+    if (
+        vector_store.index is None
+        or vector_store.size == 0
+    ):
+        return []
+
+    query_embedding = generate_embeddings(
+        texts=[query.strip()],
+        model=model,
+    )
+
+    if (
+        query_embedding.shape[1]
+        != vector_store.dimension
+    ):
+        raise ValueError(
+            "Query embedding dimension does not "
+            "match the vector index."
+        )
+
+    result_count = min(
+        top_k,
+        vector_store.size,
+    )
+
+    scores, indices = vector_store.index.search(
+        query_embedding,
+        result_count,
+    )
+
+    results = []
+
+    for score, index_id in zip(
+        scores[0],
+        indices[0],
+    ):
+        index_id = int(index_id)
+
+        if (
+            index_id < 0
+            or index_id >= vector_store.size
+        ):
+            continue
+
+        similarity = float(
+            np.clip(score, -1.0, 1.0)
+        )
+
+        if similarity < min_score:
+            continue
+
+        chunk = vector_store.chunks[index_id]
+
+        result = chunk.to_dict()
+
+        result["score"] = round(
+            similarity, 6
+        )
+
+        result["retrieval_method"] = "semantic"
+
+        results.append(result)
+
+    return results
+
+
+def index_documents(
+    documents: list[DocumentData],
+    model=None,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    overlap: int = DEFAULT_CHUNK_OVERLAP,
+) -> VectorStore:
+    """Complete document-to-vector-index pipeline."""
+
+    chunks = build_chunks(
+        documents=documents,
+        chunk_size=chunk_size,
+        overlap=overlap,
+    )
+
+    return build_vector_store(
+        chunks=chunks,
+        model=model,
+    )

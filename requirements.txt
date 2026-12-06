@@ -4,3 +4,6 @@ pdfplumber
 pandas
 openpyxl
 Pillow
+sentence-transformers
+faiss-cpu
+numpy
