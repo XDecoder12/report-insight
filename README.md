@@ -3,7 +3,7 @@
 **Extract. Verify. Validate.**  
 *Evidence-Linked Highway Detailed Project Report (DPR) Validation & Audit Portal — NHAI Innovation Hackathon 8.0*
 
-**Live Portal:** [https://dpr-pariksha.streamlit.app/](https://dpr-pariksha.streamlit.app/)  |  **Unit Tests:** `169 Passing`  |  **Python:** `3.10+`
+**Live Portal:** [https://dpr-pariksha.streamlit.app/](https://dpr-pariksha.streamlit.app/)  |  **Demo Video:** [Watch on YouTube](https://youtu.be/NCZAxGAOnfM)  |  **Proposal & Docs:** [DPR_Pariksha_Proposal.pdf](docs/DPR_Pariksha_Proposal.pdf)  |  **Unit Tests:** `169 Passing`
 
 **DPR Pariksha** enables engineers and reviewers to upload DPR PDFs, Technical Schedules, BOQ Excel workbooks, and Drawings to run automated consistency checks with page/sheet/row-level evidence.
 
