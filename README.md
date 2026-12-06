@@ -4,94 +4,125 @@
 
 **Intelligent Highway DPR Validation & Compliance System**
 
-DPR Insight AI is an AI-assisted system designed to help review Detailed Project Reports (DPRs) for highway infrastructure projects.
+DPR Insight AI is a Python and Streamlit platform designed to assist engineers in reviewing Detailed Project Reports (DPRs) for highway infrastructure projects.
 
-The system aims to extract information from technical documents, identify inconsistencies across documents, perform rule-based validations, and generate evidence-linked observations for human review.
+It extracts structured data from PDFs and Excel workbooks, runs deterministic validation rules, links every observation to source evidence, supports human review, and exports traceable CSV and PDF reports.
 
 ## Problem Statement
 
 Highway DPRs contain large volumes of technical information spread across reports, schedules, drawings, tables, and Bills of Quantities (BOQs).
 
-Manually reviewing these documents can be time-consuming and may make it difficult to identify missing information, numerical discrepancies, and inconsistencies.
+Manually reviewing these documents is time-consuming and makes it difficult to catch missing parameters, BOQ arithmetic mismatches, duplicate entries, and cross-document inconsistencies.
 
-DPR Insight AI aims to make this review process more structured, traceable, and efficient.
+DPR Insight AI structures this review workflow with deterministic checks and page/sheet/row-level evidence.
 
-## Planned Features
+## Architecture & Data Flow
 
-- Multi-document PDF and Excel uploads
-- PDF text and table extraction
-- Structured technical information extraction
-- Technical schedule validation
-- Cross-document consistency checks
-- Missing information and completeness checks
-- BOQ arithmetic and duplicate checks
-- Curated IRC/MoRTH compliance checks
-- Drawing analysis using OCR and computer vision
-- Evidence-linked observations with page references
-- Severity classification and human review
-- Downloadable observation reports
-- Local RAG-based document assistant
+```text
+Uploaded PDF / XLSX Files (pages/1_Upload.py)
+    -> Document Extraction (core/extraction.py: PyMuPDF, pdfplumber, OpenPyXL)
+    -> Normalization (core/normalization.py: ExtractedFact, BOQItem, SourceReference)
+    -> Shared Contract (core/schemas.py: DocumentData)
+    -> Deterministic Validation Engine (core/validation.py + rules/)
+    -> Evidence-Linked Observations (pages/2_Validation.py, pages/3_BOQ_Analysis.py)
+    -> Drawing Inspection & Retrieval (core/vision.py, pages/4_Drawing_Analysis.py, pages/5_AI_Assistant.py)
+    -> CSV & PDF Reports (core/reporting.py, pages/6_Reports.py)
+```
+
+## Implemented Features
+
+- **Multi-Document Upload (`pages/1_Upload.py`):** Batch PDF, XLSX, and XLSM uploads with document-type classification (`DPR`, `BOQ`, `TECHNICAL_SCHEDULE`, `DRAWING`, `ESTIMATE`, `SPECIFICATION`, `OTHER`).
+- **PDF & Excel Extraction (`core/extraction.py`):** Page-wise PDF text (`PyMuPDF`), PDF table detection (`pdfplumber`), and memory-safe streaming Excel extraction (`OpenPyXL`) with blank-row guards.
+- **Normalization & Evidence Mapping (`core/normalization.py`):** Priority project/geometry fact extraction, BOQ line-item mapping, subtotal/grand-total filtering, and `SourceReference` tracking (page, table, sheet, row, excerpt).
+- **Deterministic Validation (`core/validation.py`, `rules/`):** 13 prototype checks (`VAL-001` to `VAL-013`) covering missing project info, BOQ numeric/unit/arithmetic/duplicate/total checks, cross-document consistency, and chainage validation.
+- **Validation Dashboard & Human Review (`pages/2_Validation.py`):** Severity/category/rule filters, evidence viewer, and persistent human review status (`PENDING`, `ACCEPTED`, `REJECTED`, `RESOLVED`) with reviewer remarks.
+- **BOQ Analysis (`pages/3_BOQ_Analysis.py`):** Line-item explorer, stated vs. calculated (`quantity × rate`) comparison, and BOQ mismatch/total summaries.
+- **Drawing Analysis (`core/vision.py`, `pages/4_Drawing_Analysis.py`):** Drawing page detection, PNG page previews, and digital text-layer callout extraction (dimensions, chainages, scales).
+- **AI Assistant (`pages/5_AI_Assistant.py`):** Retrieval-only keyword search with source citations (ready to connect to `core/rag.py` once integrated).
+- **Downloadable Reports (`core/reporting.py`, `pages/6_Reports.py`):** Filtered CSV and multi-page PDF validation reports with evidence references and review notes.
 
 ## Technology Stack
 
-| Component | Planned Technology |
+| Component | Technology |
 |---|---|
-| Programming Language | Python |
+| Language | Python 3 |
 | User Interface | Streamlit |
-| PDF Processing | PyMuPDF, pdfplumber |
-| Data Processing | Pandas, OpenPyXL |
-| Computer Vision | OpenCV |
-| OCR | Tesseract |
-| Vector Search | FAISS |
-| Local Embeddings | Sentence Transformers |
-| Reporting | Pandas, ReportLab |
-
-Technology choices may be adjusted during development.
+| PDF Extraction & Rendering | PyMuPDF, pdfplumber |
+| Excel & Data Processing | OpenPyXL, Pandas |
+| PDF & CSV Reporting | PyMuPDF (`Story`), Python `csv` |
+| Testing | `unittest` (121 tests) |
+| RAG Backend | `core/rag.py` (pending integration) |
 
 ## Project Structure
 
-The application will be organized into separate modules for document extraction, validation, drawing analysis, retrieval, reporting, and the user interface.
+```text
+report-insight/
+├── app.py                        # Home dashboard with live session metrics
+├── core/
+│   ├── schemas.py                # Shared dataclasses (DocumentData, ExtractedFact, BOQItem, Observation)
+│   ├── extraction.py             # PDF & Excel extraction
+│   ├── normalization.py          # Fact & BOQ normalization
+│   ├── validation.py             # Deterministic validation engine
+│   ├── numeric_utils.py          # Indian/international numeric parsing
+│   ├── unit_utils.py             # Unit normalization & conversion
+│   ├── chainage_utils.py         # Chainage parsing & distance checks
+│   ├── vision.py                 # Drawing page inspection & rendering
+│   ├── reporting.py              # CSV & PDF report generation
+│   └── rag.py                    # RAG backend placeholder (pending integration)
+├── rules/                        # BOQ, chainage, and rule registry definitions
+├── pages/                        # 6-page Streamlit multipage application
+├── scripts/inspect_samples.py    # Local sanitized sample folder inspector
+├── docs/                         # Architecture, schema, validation rules, sample inventory, methodology
+└── tests/                        # Unit & integration test suite (121 tests)
+```
 
 ## Project Status
 
-**Development in progress.**
+**Core integration complete on `feature/extraction-dashboard` (pending PR review into `main`).**
 
-This repository currently contains the project foundation. Features will be implemented and tested incrementally.
+- **Verified:** `121` unit tests passing; end-to-end upload-to-extraction-to-validation-to-report pipeline verified on representative NH-753B DPR, Schedule A, and Cost Estimate files.
+- **Pending / Optional:** `core/rag.py` generative RAG integration; Tesseract OCR for raster-only scanned PDFs.
 
 ## Running the Project
 
-### 1. Create a virtual environment
+### 1. Create and activate a virtual environment
 
-python -m venv .venv
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # macOS/Linux
+# .venv\Scripts\Activate.ps1     # Windows PowerShell
+```
 
-### 2. Activate the environment
+### 2. Install dependencies
 
-Windows:
-.venv\Scripts\Activate.ps1
+```bash
+python -m pip install -r requirements.txt
+```
 
-macOS/Linux:
-source .venv/bin/activate
+### 3. Run unit tests
 
-### 3. Install dependencies
-
-pip install -r requirements.txt
+```bash
+python -m unittest discover -s tests -v
+```
 
 ### 4. Start the application
 
-streamlit run app.py
+```bash
+python -m streamlit run app.py
+```
 
 ## Sample Document Inventory
 
-Run the local inspection script:
+Run the local inspection script against your local sample directory:
 
+```bash
 python scripts/inspect_samples.py "PATH_TO_SAMPLE_FOLDER"
+```
 
 ## Important Note
 
-Sample DPR documents and other potentially confidential project data must not be committed to this repository.
-
-The project should use authorized sample documents and follow applicable data confidentiality requirements.
+Sample DPR documents and other potentially confidential project data must not be committed to this repository. Use authorized sample documents locally and follow applicable data confidentiality requirements.
 
 ## Team
 
-Developed by a two-member team for NHAI Innovation Hackathon 8.0.
+Developed by a two-member team for **NHAI Innovation Hackathon 8.0**.
