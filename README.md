@@ -5,7 +5,7 @@
 
 **Live Portal:** [https://dpr-pariksha.streamlit.app/](https://dpr-pariksha.streamlit.app/)  |  **Unit Tests:** `169 Passing`  |  **Python:** `3.10+`
 
-**DPR Pariksha** is deployed and ready to use online at **[https://dpr-pariksha.streamlit.app/](https://dpr-pariksha.streamlit.app/)**. Engineers and reviewers can open the portal, upload their own DPR PDFs, Technical Schedules, BOQ Excel workbooks, and Drawings, and run automated checks with page/sheet/row-level evidence.
+**DPR Pariksha** enables engineers and reviewers to upload DPR PDFs, Technical Schedules, BOQ Excel workbooks, and Drawings to run automated consistency checks with page/sheet/row-level evidence.
 
 ---
 
