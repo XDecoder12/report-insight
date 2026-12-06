@@ -1,10 +1,10 @@
-# DPR Insight AI
+# DPR Pariksha
 
 ### Extract. Verify. Validate.
 
 **Intelligent Highway DPR Validation & Compliance System**
 
-DPR Insight AI is a Python and Streamlit platform designed to assist engineers in reviewing Detailed Project Reports (DPRs) for highway infrastructure projects.
+DPR Pariksha is a Python and Streamlit platform designed to assist engineers in reviewing Detailed Project Reports (DPRs) for highway infrastructure projects.
 
 It extracts structured data from PDFs and Excel workbooks, runs deterministic validation rules, links every observation to source evidence, supports human review, enables local hybrid semantic/keyword retrieval, and exports traceable CSV and PDF reports.
 
@@ -14,7 +14,7 @@ Highway DPRs contain large volumes of technical information spread across report
 
 Manually reviewing these documents is time-consuming and makes it difficult to catch missing parameters, BOQ arithmetic mismatches, duplicate entries, and cross-document inconsistencies.
 
-DPR Insight AI structures this review workflow with deterministic checks, local evidence retrieval, and page/sheet/row-level citations.
+DPR Pariksha structures this review workflow with deterministic checks, local evidence retrieval, and page/sheet/row-level citations.
 
 ## Architecture & Data Flow
 

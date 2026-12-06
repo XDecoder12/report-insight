@@ -1,5 +1,5 @@
 """
-Reporting module for DPR Insight AI.
+Reporting module for DPR Pariksha.
 
 Generates CSV and PDF validation reports from DocumentData
 and Observation objects without fabricating unsupported claims.
@@ -154,7 +154,7 @@ def generate_pdf_report(
       </style>
     </head>
     <body>
-      <h1>DPR Insight AI — Validation Report</h1>
+      <h1>DPR Pariksha — Validation Report</h1>
       <p class="meta">Generated: {html.escape(generated_at)} | Documents: {len(documents)} | Total Observations: {len(observations)}</p>
       <div class="note">
         Deterministic prototype validation summary based strictly on extracted document data and source references.
